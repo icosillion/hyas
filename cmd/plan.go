@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 
 	"github.com/icosillion/hyas/pkg/database"
@@ -56,15 +57,24 @@ var planCmd = &cobra.Command{
 		}
 
 		// 4. Print diff
-		fmt.Printf("Detected %d changes:\n\n", len(changes))
-		for _, c := range changes {
-			fmt.Printf("- %s\n", c)
+		stat, _ := os.Stdout.Stat()
+		isTerminal := (stat.Mode() & os.ModeCharDevice) != 0
+
+		if isTerminal {
+			fmt.Printf("Detected %d changes:\n\n", len(changes))
+			for _, c := range changes {
+				fmt.Printf("- %s\n", c)
+			}
+
+			fmt.Println("\nGenerated SQL:")
+			fmt.Println("---")
 		}
 
-		fmt.Println("\nGenerated SQL:")
-		fmt.Println("---")
 		fmt.Print(diff.RenderSQL(changes))
-		fmt.Println("---")
+
+		if isTerminal {
+			fmt.Println("---")
+		}
 	},
 }
 
