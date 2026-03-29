@@ -43,6 +43,14 @@ var planCmd = &cobra.Command{
 		}
 		defer db.Close()
 
+		stat, _ := os.Stdout.Stat()
+		isTerminal := (stat.Mode() & os.ModeCharDevice) != 0
+
+		if os.Getenv("HYAS_DSN") == "" && isTerminal {
+			fmt.Println("Warning: HYAS_DSN is not set. Comparing against an empty database state.")
+			fmt.Println()
+		}
+
 		current, err := db.GetCurrentSchema(ctx)
 		if err != nil {
 			log.Fatalf("failed to fetch current schema: %v", err)
@@ -57,9 +65,6 @@ var planCmd = &cobra.Command{
 		}
 
 		// 4. Print diff
-		stat, _ := os.Stdout.Stat()
-		isTerminal := (stat.Mode() & os.ModeCharDevice) != 0
-
 		if isTerminal {
 			fmt.Printf("Detected %d changes:\n\n", len(changes))
 			for _, c := range changes {

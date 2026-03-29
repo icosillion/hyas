@@ -16,7 +16,7 @@ type Database struct {
 func NewDatabase(ctx context.Context) (*Database, error) {
 	dsn := os.Getenv("HYAS_DSN")
 	if dsn == "" {
-		return nil, fmt.Errorf("HYAS_DSN environment variable is not set")
+		return &Database{pool: nil}, nil
 	}
 
 	config, err := pgxpool.ParseConfig(dsn)
@@ -33,15 +33,23 @@ func NewDatabase(ctx context.Context) (*Database, error) {
 }
 
 func (d *Database) Close() {
-	d.pool.Close()
+	if d.pool != nil {
+		d.pool.Close()
+	}
 }
 
 func (d *Database) ExecSQL(ctx context.Context, sql string) error {
+	if d.pool == nil {
+		return fmt.Errorf("cannot execute SQL without database connection (HYAS_DSN is not set)")
+	}
 	_, err := d.pool.Exec(ctx, sql)
 	return err
 }
 
 func (d *Database) GetCurrentSchema(ctx context.Context) (*starlark.Config, error) {
+	if d.pool == nil {
+		return &starlark.Config{Tables: []starlark.Table{}}, nil
+	}
 	tables := make([]starlark.Table, 0)
 
 	// Fetch tables in public schema
