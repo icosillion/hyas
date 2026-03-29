@@ -271,3 +271,34 @@ func TestConfig_ToStarlark(t *testing.T) {
 		t.Errorf("Index not parsed correctly: %+v", table.Indices)
 	}
 }
+
+func TestTable_ToStarlark_WithSlash(t *testing.T) {
+	table := Table{
+		Name:   "myschema/users",
+		Schema: "public",
+		Columns: []Column{
+			{Name: "id", Type: "uuid", Nullable: false},
+		},
+	}
+
+	targetDir := "test_gen_slash"
+	defer os.RemoveAll(targetDir)
+
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	filename := filepath.Join(targetDir, table.Name+".star")
+	if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
+		t.Fatalf("failed to create directory for %s: %v", filename, err)
+	}
+
+	code := table.ToStarlark()
+	if err := os.WriteFile(filename, []byte(code), 0644); err != nil {
+		t.Fatalf("failed to write file %s: %v", filename, err)
+	}
+
+	if _, err := os.Stat(filepath.Join(targetDir, "myschema", "users.star")); err != nil {
+		t.Errorf("Expected file myschema/users.star to exist, got error: %v", err)
+	}
+}

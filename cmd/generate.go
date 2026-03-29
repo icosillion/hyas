@@ -46,6 +46,20 @@ var generateCmd = &cobra.Command{
 
 			for _, t := range current.Tables {
 				filename := filepath.Join(targetDir, t.Name+".star")
+
+				// Ensure the parent directory exists (in case table name has a slash)
+				if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
+					log.Fatalf("failed to create directory for %s: %v", filename, err)
+				}
+
+				// Check if the file already exists
+				if _, err := os.Stat(filename); err == nil {
+					// fmt.Printf("Skipped %s (already exists)\n", filename)
+					continue
+				} else if !os.IsNotExist(err) {
+					log.Fatalf("failed to check file %s: %v", filename, err)
+				}
+
 				code := t.ToStarlark()
 				if err := os.WriteFile(filename, []byte(code), 0644); err != nil {
 					log.Fatalf("failed to write file %s: %v", filename, err)
