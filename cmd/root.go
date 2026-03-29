@@ -22,5 +22,5 @@ func Execute() error {
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringVarP(&MigrationsDir, "migrations-dir", "m", "migrations", "Directory containing Starlark migration files")
+	rootCmd.PersistentFlags().StringVarP(&MigrationsDir, "migrations-dir", "m", ".", "Directory containing Starlark migration files")
 }

@@ -51,9 +51,9 @@ export HYAS_DSN="postgres://user:password@localhost:5432/dbname?sslmode=disable"
 
 ### 1. Define Migrations
 
-Create `.star` files in a `migrations/` directory (or use `-m` to specify a custom directory).
+Create `.star` files in the current directory (or use `-m` to specify a custom directory).
 
-**Example: `migrations/users.star`**
+**Example: `users.star`**
 
 ```python
 table(
