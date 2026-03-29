@@ -27,6 +27,18 @@ make build
 
 Download the pre-compiled binary for your platform from the [Releases](https://github.com/icosillion/hyas/releases) page.
 
+### GitHub Action
+
+You can install Hyas in your GitHub Actions workflows using the official action:
+
+```yaml
+- name: Install Hyas
+  uses: icosillion/hyas@v1
+  with:
+    version: 'latest' # Optional: Specify a version, defaults to latest
+    token: ${{ secrets.GITHUB_TOKEN }} # Optional: Use for private repositories
+```
+
 ## Configuration
 
 Hyas requires a PostgreSQL connection string provided via the `HYAS_DSN` environment variable:
