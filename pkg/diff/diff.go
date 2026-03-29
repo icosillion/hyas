@@ -66,6 +66,14 @@ func Diff(current, desired *starlark.Config) []Change {
 				TableName: name,
 				Table:     &t,
 			})
+			// Add indices for the new table
+			for _, idx := range t.Indices {
+				changes = append(changes, Change{
+					Type:      AddIndex,
+					TableName: name,
+					Index:     &idx,
+				})
+			}
 		} else {
 			// Compare columns
 			changes = append(changes, diffColumns(name, currentTables[name], t)...)

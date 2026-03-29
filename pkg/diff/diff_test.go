@@ -61,6 +61,18 @@ func TestDiff(t *testing.T) {
 			desired:  &starlark.Config{Tables: []starlark.Table{{Name: "users", Columns: []starlark.Column{{Name: "id", Type: "uuid", Default: "SQL:gen_random_uuid()"}}}}},
 			expected: []ChangeType{AlterColumn},
 		},
+		{
+			name:    "create table with index",
+			current: &starlark.Config{Tables: []starlark.Table{}},
+			desired: &starlark.Config{Tables: []starlark.Table{
+				{
+					Name:    "users",
+					Columns: []starlark.Column{{Name: "id", Type: "uuid"}},
+					Indices: []starlark.Index{{Name: "users_id_idx", Columns: []string{"id"}}},
+				},
+			}},
+			expected: []ChangeType{CreateTable, AddIndex},
+		},
 	}
 
 	for _, tt := range tests {

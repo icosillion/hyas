@@ -1,7 +1,9 @@
-.PHONY: all build build-all clean test
-    
+.PHONY: all build build-all clean test install uninstall
+
 BIN_DIR := bin
 BINARY_NAME := hyas
+PREFIX ?= /usr/local
+INSTALL_BIN_DIR := $(PREFIX)/bin
 
 # Target platforms
 PLATFORMS := \
@@ -31,3 +33,7 @@ clean:
 
 test:
 	go test ./pkg/...
+
+install: build
+	mkdir -p $(DESTDIR)$(INSTALL_BIN_DIR)
+	install -m 0755 $(BIN_DIR)/$(BINARY_NAME) $(DESTDIR)$(INSTALL_BIN_DIR)/$(BINARY_NAME)
