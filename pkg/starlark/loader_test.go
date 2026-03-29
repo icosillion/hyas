@@ -1,0 +1,273 @@
+package starlark
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"go.starlark.net/starlark"
+)
+
+func TestLoader_Load(t *testing.T) {
+	// Find the audit_logs.star file
+	// Assuming the test runs from pkg/starlark, we need to go up to the root
+	path := filepath.Join("..", "..", "migrations", "audit_logs.star")
+	if _, err := os.Stat(path); err != nil {
+		t.Skipf("Skipping test, could not find %s: %v", path, err)
+	}
+
+	loader := NewLoader()
+	config, err := loader.Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+
+	if len(config.Tables) != 1 {
+		t.Errorf("Expected 1 table, got %d", len(config.Tables))
+	}
+
+	table := config.Tables[0]
+	if table.Name != "audit_logs" {
+		t.Errorf("Expected table name audit_logs, got %s", table.Name)
+	}
+
+	if len(table.Columns) != 6 {
+		t.Errorf("Expected 6 columns, got %d", len(table.Columns))
+	}
+
+	// Verify one column
+	idCol := table.Columns[0]
+	if idCol.Name != "id" || idCol.Type != "uuid" || idCol.Nullable != false {
+		t.Errorf("Unexpected id column: %+v", idCol)
+	}
+
+	t.Run("load organisation_configs", func(t *testing.T) {
+		path := filepath.Join("..", "..", "migrations", "organisation_configs.star")
+		loader := NewLoader()
+		config, err := loader.Load(path)
+		if err != nil {
+			t.Fatalf("Load failed: %v", err)
+		}
+
+		if len(config.Tables) != 1 {
+			t.Fatalf("Expected 1 table, got %d", len(config.Tables))
+		}
+		table := config.Tables[0]
+		if table.Name != "organisation_configs" {
+			t.Errorf("Expected organisation_configs, got %s", table.Name)
+		}
+
+		// Check default value for id
+		if table.Columns[0].Default != "SQL:uuid_generate_v7()" {
+			t.Errorf("Expected SQL:uuid_generate_v7(), got %s", table.Columns[0].Default)
+		}
+
+		// Check text type
+		if table.Columns[3].Type != "text" {
+			t.Errorf("Expected text, got %s", table.Columns[3].Type)
+		}
+	})
+
+	// Verify primary key
+	if len(table.PrimaryKey.Columns) != 1 || table.PrimaryKey.Columns[0] != "id" {
+		t.Errorf("Unexpected primary key: %+v", table.PrimaryKey)
+	}
+
+	// Verify foreign key
+	if len(table.ForeignKeys) != 1 {
+		t.Errorf("Expected 1 foreign key, got %d", len(table.ForeignKeys))
+	}
+	fk := table.ForeignKeys[0]
+	if fk.Name != "fk_d62f28589e6b1585" {
+		t.Errorf("Unexpected foreign key name: %s", fk.Name)
+	}
+	if len(fk.Columns) != 1 || fk.Columns[0] != "organisation_id" {
+		t.Errorf("Unexpected foreign key columns: %v", fk.Columns)
+	}
+	// Note: table.organisations.column.id resolves to "table.organisations.column.id" in my mock
+	if len(fk.RefColumns) != 1 || fk.RefColumns[0] != "table.organisations.column.id" {
+		t.Errorf("Unexpected foreign key ref columns: %v", fk.RefColumns)
+	}
+
+	// Test Index parsing manually since audit_logs.star doesn't have it yet
+	t.Run("index parsing", func(t *testing.T) {
+		const source = `
+table(
+    name = "test_table",
+    schema = schema.public,
+    columns = [column(name="id", type=uuid, nullable=False)],
+    indices = [
+        index(name="test_idx", columns=["id"], unique=True)
+    ]
+)
+`
+		loader := NewLoader()
+		thread := &starlark.Thread{Name: "test"}
+		globals, err := starlark.ExecFile(thread, "test.star", source, loader.predeclaredGlobals())
+		if err != nil {
+			t.Fatalf("ExecFile failed: %v", err)
+		}
+		_ = globals
+
+		if len(loader.config.Tables) != 1 {
+			t.Fatalf("Expected 1 table, got %d", len(loader.config.Tables))
+		}
+		table := loader.config.Tables[0]
+		if len(table.Indices) != 1 {
+			t.Fatalf("Expected 1 index, got %d", len(table.Indices))
+		}
+		idx := table.Indices[0]
+		if idx.Name != "test_idx" || len(idx.Columns) != 1 || idx.Columns[0] != "id" || !idx.Unique {
+			t.Errorf("Unexpected index: %+v", idx)
+		}
+	})
+	// Test Dynamic column access
+	t.Run("dynamic column access", func(t *testing.T) {
+		const source = `
+table(
+    name = "user_roles",
+    schema = schema.public,
+    columns = [
+        column(name="id", type=uuid, nullable=False),
+        column(name="user_id", type=uuid, nullable=False),
+    ],
+    primary_key = primary_key(
+        columns = [column.id],
+    ),
+    foreign_keys = [
+        foreign_key(
+            name = "fk_user_id",
+            columns = [column.user_id],
+            ref_columns = [table.users.column.id],
+            on_update = NO_ACTION,
+            on_delete = NO_ACTION,
+        ),
+    ],
+)
+`
+		loader := NewLoader()
+		thread := &starlark.Thread{Name: "test"}
+		_, err := starlark.ExecFile(thread, "test.star", source, loader.predeclaredGlobals())
+		if err != nil {
+			t.Fatalf("ExecFile failed: %v", err)
+		}
+
+		if len(loader.config.Tables) != 1 {
+			t.Fatalf("Expected 1 table, got %d", len(loader.config.Tables))
+		}
+		table := loader.config.Tables[0]
+		if len(table.ForeignKeys) != 1 {
+			t.Fatalf("Expected 1 foreign key, got %d", len(table.ForeignKeys))
+		}
+		fk := table.ForeignKeys[0]
+		if fk.Columns[0] != "user_id" {
+			t.Errorf("Expected user_id, got %s", fk.Columns[0])
+		}
+	})
+}
+
+func TestTable_ToStarlark(t *testing.T) {
+	table := Table{
+		Name:   "users",
+		Schema: "public",
+		Columns: []Column{
+			{Name: "id", Type: "uuid", Nullable: false},
+			{Name: "name", Type: "character varying(255)", Nullable: true},
+		},
+		PrimaryKey: PrimaryKey{Columns: []string{"id"}},
+	}
+
+	code := table.ToStarlark()
+	expected := `table(
+    name = "users",
+    schema = schema.public,
+    columns = [
+        column(
+            name = "id",
+            nullable = False,
+            type = uuid,
+        ),
+        column(
+            name = "name",
+            nullable = True,
+            type = varchar(255),
+        ),
+    ],
+    primary_key = primary_key(
+        columns = [
+            column.id,
+        ],
+    ),
+)
+`
+	if code != expected {
+		t.Errorf("expected:\n%s\ngot:\n%s", expected, code)
+	}
+}
+
+func TestConfig_ToStarlark(t *testing.T) {
+	config := &Config{
+		Tables: []Table{
+			{
+				Name:   "users",
+				Schema: "public",
+				Columns: []Column{
+					{Name: "id", Type: "uuid", Nullable: false},
+					{Name: "email", Type: "character varying(255)", Nullable: true},
+					{Name: "created_at", Type: "timestamp", Nullable: false},
+				},
+				PrimaryKey: PrimaryKey{Columns: []string{"id"}},
+				ForeignKeys: []ForeignKey{
+					{
+						Name:       "users_org_fk",
+						Columns:    []string{"id"},
+						RefColumns: []string{"table.organisations.column.id"},
+						OnUpdate:   "NO ACTION",
+						OnDelete:   "CASCADE",
+					},
+				},
+				Indices: []Index{
+					{Name: "users_email_idx", Columns: []string{"email"}, Unique: true},
+				},
+			},
+		},
+	}
+
+	starlarkCode := config.ToStarlark()
+	t.Logf("Generated Starlark:\n%s", starlarkCode)
+
+	// Try to parse it back
+	loader := NewLoader()
+	thread := &starlark.Thread{Name: "test"}
+	_, err := starlark.ExecFile(thread, "generated.star", starlarkCode, loader.predeclaredGlobals())
+	if err != nil {
+		t.Fatalf("Failed to parse generated Starlark: %v", err)
+	}
+
+	if len(loader.config.Tables) != 1 {
+		t.Fatalf("Expected 1 table, got %d", len(loader.config.Tables))
+	}
+
+	table := loader.config.Tables[0]
+	if table.Name != "users" {
+		t.Errorf("Expected table users, got %s", table.Name)
+	}
+	if len(table.ForeignKeys) != 1 {
+		t.Fatalf("Expected 1 foreign key, got %d", len(table.ForeignKeys))
+	}
+	if table.ForeignKeys[0].OnUpdate != "NO ACTION" {
+		t.Errorf("Expected OnUpdate NO ACTION, got %s", table.ForeignKeys[0].OnUpdate)
+	}
+	if table.ForeignKeys[0].OnDelete != "CASCADE" {
+		t.Errorf("Expected OnDelete CASCADE, got %s", table.ForeignKeys[0].OnDelete)
+	}
+	if len(table.Columns) != 3 {
+		t.Errorf("Expected 3 columns, got %d", len(table.Columns))
+	}
+	if table.Columns[1].Type != "character varying(255)" {
+		t.Errorf("Expected character varying(255), got %s", table.Columns[1].Type)
+	}
+	if len(table.Indices) != 1 || table.Indices[0].Name != "users_email_idx" || !table.Indices[0].Unique {
+		t.Errorf("Index not parsed correctly: %+v", table.Indices)
+	}
+}
