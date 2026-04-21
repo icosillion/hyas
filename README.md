@@ -39,6 +39,13 @@ You can install Hyas in your GitHub Actions workflows using the official action:
     token: ${{ secrets.GITHUB_TOKEN }} # Optional: Use for private repositories
 ```
 
+> [!IMPORTANT]
+> When using this action in a private repository to access another private repository (e.g., calling this action from another repo in your organization), you must ensure the "hyas" repository allows access from other repositories in the organization.
+> 
+> Go to **Settings > Actions > General** and under **Access**, select **"Allow access to repositories in the [Organization] organization"**.
+> 
+> If the repositories are in different organizations, you must provide a Personal Access Token (PAT) with `contents: read` scope to the `token` input.
+
 ## Configuration
 
 Hyas requires a PostgreSQL connection string provided via the `HYAS_DSN` environment variable:

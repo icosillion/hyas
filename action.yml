@@ -29,7 +29,14 @@ runs:
       shell: bash
       run: |
         if [ "${{ inputs.version }}" = "latest" ]; then
-          VERSION=$(curl -s -H "Authorization: Bearer ${{ inputs.token }}" https://api.github.com/repos/icosillion/hyas/releases/latest | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+          RESPONSE=$(curl -s -H "Authorization: Bearer ${{ inputs.token }}" https://api.github.com/repos/icosillion/hyas/releases/latest)
+          VERSION=$(echo "$RESPONSE" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+          
+          if [ -z "$VERSION" ]; then
+            echo "Error: Could not determine latest version. GitHub API response:"
+            echo "$RESPONSE"
+            exit 1
+          fi
         else
           VERSION=${{ inputs.version }}
         fi
@@ -46,17 +53,19 @@ runs:
         
         # In private repositories, assets cannot be downloaded via the browser URL with a token directly.
         # We need to find the asset_id and then download it through the API with an octet-stream header.
-        ASSET_ID=$(curl -s -H "Authorization: Bearer ${{ inputs.token }}" https://api.github.com/repos/icosillion/hyas/releases/tags/$VERSION | grep -C 5 "\"name\": \"$BINARY\"" | grep '"id":' | head -n 1 | sed -E 's/.*:[[:space:]]*([0-9]+).*/\1/')
+        RESPONSE=$(curl -s -H "Authorization: Bearer ${{ inputs.token }}" https://api.github.com/repos/icosillion/hyas/releases/tags/$VERSION)
+        ASSET_ID=$(echo "$RESPONSE" | grep -C 5 "\"name\": \"$BINARY\"" | grep '"id":' | head -n 1 | sed -E 's/.*:[[:space:]]*([0-9]+).*/\1/')
         
         if [ -z "$ASSET_ID" ]; then
-          echo "Error: Could not find asset $BINARY for version $VERSION"
+          echo "Error: Could not find asset $BINARY for version $VERSION. GitHub API response:"
+          echo "$RESPONSE"
           exit 1
         fi
         
         URL="https://api.github.com/repos/icosillion/hyas/releases/assets/$ASSET_ID"
         
         echo "Downloading $BINARY ($ASSET_ID) from $URL..."
-        curl -L -H "Authorization: Bearer ${{ inputs.token }}" -H "Accept: application/octet-stream" -o hyas "$URL"
+        curl -fL -H "Authorization: Bearer ${{ inputs.token }}" -H "Accept: application/octet-stream" -o hyas "$URL"
         chmod +x hyas
         
         INSTALL_DIR="$HOME/.hyas/bin"
