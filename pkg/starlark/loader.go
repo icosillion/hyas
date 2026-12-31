@@ -127,16 +127,8 @@ func (t Table) ToStarlark() string {
 				sb.WriteString(c)
 			}
 			sb.WriteString("],\n")
-			onUpdate := fk.OnUpdate
-			if onUpdate == "NO ACTION" {
-				onUpdate = "NO_ACTION"
-			}
-			onDelete := fk.OnDelete
-			if onDelete == "NO ACTION" {
-				onDelete = "NO_ACTION"
-			}
-			sb.WriteString(fmt.Sprintf("            on_update = %s,\n", onUpdate))
-			sb.WriteString(fmt.Sprintf("            on_delete = %s,\n", onDelete))
+			sb.WriteString(fmt.Sprintf("            on_update = %s,\n", formatAction(fk.OnUpdate)))
+			sb.WriteString(fmt.Sprintf("            on_delete = %s,\n", formatAction(fk.OnDelete)))
 			sb.WriteString("        ),\n")
 		}
 		sb.WriteString("    ],\n")
@@ -165,6 +157,19 @@ func (t Table) ToStarlark() string {
 
 	sb.WriteString(")\n")
 	return sb.String()
+}
+
+func formatAction(action string) string {
+	switch action {
+	case "NO ACTION":
+		return "NO_ACTION"
+	case "SET NULL":
+		return "SET_NULL"
+	case "SET DEFAULT":
+		return "SET_DEFAULT"
+	default:
+		return action
+	}
 }
 
 func (c Config) ToStarlark() string {
@@ -215,6 +220,9 @@ func (l *Loader) predeclaredGlobals() starlark.StringDict {
 	// Define constants/enums
 	CASCADE := starlark.String("CASCADE")
 	NO_ACTION := starlark.String("NO ACTION")
+	SET_NULL := starlark.String("SET NULL")
+	RESTRICT := starlark.String("RESTRICT")
+	SET_DEFAULT := starlark.String("SET DEFAULT")
 
 	// Define schemas
 	schema := starlarkstruct.FromStringDict(starlarkstruct.Default, starlark.StringDict{
@@ -255,6 +263,9 @@ func (l *Loader) predeclaredGlobals() starlark.StringDict {
 		"text":        text,
 		"CASCADE":     CASCADE,
 		"NO_ACTION":   NO_ACTION,
+		"SET_NULL":    SET_NULL,
+		"RESTRICT":    RESTRICT,
+		"SET_DEFAULT": SET_DEFAULT,
 		"sql": starlark.NewBuiltin("sql", func(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 			var expr string
 			if err := starlark.UnpackArgs(b.Name(), args, kwargs, "expr", &expr); err != nil {

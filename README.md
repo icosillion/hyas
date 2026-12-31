@@ -131,7 +131,7 @@ hyas generate --dir migrations/
 ### Global Types and Constants
 
 - **Types**: `uuid`, `timestamp`, `text`, `varchar(n)`
-- **Actions**: `CASCADE`, `NO_ACTION`
+- **Actions**: `CASCADE`, `NO_ACTION`, `SET_NULL`, `RESTRICT`, `SET_DEFAULT`
 - **Schemas**: `schema.public`
 
 ### Functions

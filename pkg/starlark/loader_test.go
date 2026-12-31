@@ -164,6 +164,98 @@ table(
 			t.Errorf("Expected user_id, got %s", fk.Columns[0])
 		}
 	})
+
+	t.Run("SET_NULL action", func(t *testing.T) {
+		const source = `
+table(
+    name = "user_roles",
+    schema = schema.public,
+    columns = [
+        column(name="id", type=uuid, nullable=False),
+        column(name="user_id", type=uuid, nullable=True),
+    ],
+    primary_key = primary_key(
+        columns = [column.id],
+    ),
+    foreign_keys = [
+        foreign_key(
+            name = "fk_user_id",
+            columns = [column.user_id],
+            ref_columns = [table.users.column.id],
+            on_update = SET_NULL,
+            on_delete = SET_NULL,
+        ),
+    ],
+)
+`
+		loader := NewLoader()
+		thread := &starlark.Thread{Name: "test"}
+		_, err := starlark.ExecFile(thread, "test.star", source, loader.predeclaredGlobals())
+		if err != nil {
+			t.Fatalf("ExecFile failed: %v", err)
+		}
+
+		if len(loader.config.Tables) != 1 {
+			t.Fatalf("Expected 1 table, got %d", len(loader.config.Tables))
+		}
+		table := loader.config.Tables[0]
+		if len(table.ForeignKeys) != 1 {
+			t.Fatalf("Expected 1 foreign key, got %d", len(table.ForeignKeys))
+		}
+		fk := table.ForeignKeys[0]
+		if fk.OnUpdate != "SET NULL" {
+			t.Errorf("Expected OnUpdate SET NULL, got %s", fk.OnUpdate)
+		}
+		if fk.OnDelete != "SET NULL" {
+			t.Errorf("Expected OnDelete SET NULL, got %s", fk.OnDelete)
+		}
+	})
+
+	t.Run("RESTRICT and SET_DEFAULT actions", func(t *testing.T) {
+		const source = `
+table(
+    name = "user_roles",
+    schema = schema.public,
+    columns = [
+        column(name="id", type=uuid, nullable=False),
+        column(name="user_id", type=uuid, nullable=False),
+    ],
+    primary_key = primary_key(
+        columns = [column.id],
+    ),
+    foreign_keys = [
+        foreign_key(
+            name = "fk_user_id",
+            columns = [column.user_id],
+            ref_columns = [table.users.column.id],
+            on_update = RESTRICT,
+            on_delete = SET_DEFAULT,
+        ),
+    ],
+)
+`
+		loader := NewLoader()
+		thread := &starlark.Thread{Name: "test"}
+		_, err := starlark.ExecFile(thread, "test.star", source, loader.predeclaredGlobals())
+		if err != nil {
+			t.Fatalf("ExecFile failed: %v", err)
+		}
+
+		if len(loader.config.Tables) != 1 {
+			t.Fatalf("Expected 1 table, got %d", len(loader.config.Tables))
+		}
+		table := loader.config.Tables[0]
+		if len(table.ForeignKeys) != 1 {
+			t.Fatalf("Expected 1 foreign key, got %d", len(table.ForeignKeys))
+		}
+		fk := table.ForeignKeys[0]
+		if fk.OnUpdate != "RESTRICT" {
+			t.Errorf("Expected OnUpdate RESTRICT, got %s", fk.OnUpdate)
+		}
+		if fk.OnDelete != "SET DEFAULT" {
+			t.Errorf("Expected OnDelete SET DEFAULT, got %s", fk.OnDelete)
+		}
+	})
 }
 
 func TestTable_ToStarlark(t *testing.T) {
@@ -225,6 +317,20 @@ func TestConfig_ToStarlark(t *testing.T) {
 						OnUpdate:   "NO ACTION",
 						OnDelete:   "CASCADE",
 					},
+					{
+						Name:       "users_manager_fk",
+						Columns:    []string{"id"},
+						RefColumns: []string{"table.users.column.id"},
+						OnUpdate:   "SET NULL",
+						OnDelete:   "SET NULL",
+					},
+					{
+						Name:       "users_role_fk",
+						Columns:    []string{"id"},
+						RefColumns: []string{"table.roles.column.id"},
+						OnUpdate:   "RESTRICT",
+						OnDelete:   "SET DEFAULT",
+					},
 				},
 				Indices: []Index{
 					{Name: "users_email_idx", Columns: []string{"email"}, Unique: true},
@@ -252,14 +358,26 @@ func TestConfig_ToStarlark(t *testing.T) {
 	if table.Name != "users" {
 		t.Errorf("Expected table users, got %s", table.Name)
 	}
-	if len(table.ForeignKeys) != 1 {
-		t.Fatalf("Expected 1 foreign key, got %d", len(table.ForeignKeys))
+	if len(table.ForeignKeys) != 3 {
+		t.Fatalf("Expected 3 foreign keys, got %d", len(table.ForeignKeys))
 	}
 	if table.ForeignKeys[0].OnUpdate != "NO ACTION" {
 		t.Errorf("Expected OnUpdate NO ACTION, got %s", table.ForeignKeys[0].OnUpdate)
 	}
 	if table.ForeignKeys[0].OnDelete != "CASCADE" {
 		t.Errorf("Expected OnDelete CASCADE, got %s", table.ForeignKeys[0].OnDelete)
+	}
+	if table.ForeignKeys[1].OnUpdate != "SET NULL" {
+		t.Errorf("Expected OnUpdate SET NULL, got %s", table.ForeignKeys[1].OnUpdate)
+	}
+	if table.ForeignKeys[1].OnDelete != "SET NULL" {
+		t.Errorf("Expected OnDelete SET NULL, got %s", table.ForeignKeys[1].OnDelete)
+	}
+	if table.ForeignKeys[2].OnUpdate != "RESTRICT" {
+		t.Errorf("Expected OnUpdate RESTRICT, got %s", table.ForeignKeys[2].OnUpdate)
+	}
+	if table.ForeignKeys[2].OnDelete != "SET DEFAULT" {
+		t.Errorf("Expected OnDelete SET DEFAULT, got %s", table.ForeignKeys[2].OnDelete)
 	}
 	if len(table.Columns) != 3 {
 		t.Errorf("Expected 3 columns, got %d", len(table.Columns))
