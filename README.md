@@ -14,7 +14,7 @@ Hyas is a modern database migration tool for PostgreSQL that uses [Starlark](htt
 
 ### From Source
 
-Ensure you have Go 1.25+ installed:
+Ensure you have Go 1.27.5+ installed:
 
 ```bash
 git clone https://github.com/icosillion/hyas
