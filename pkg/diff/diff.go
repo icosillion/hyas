@@ -228,6 +228,60 @@ func (c Change) String() string {
 	}
 }
 
+// ActionKind classifies a Change as a creation, modification, or removal.
+type ActionKind string
+
+const (
+	ActionCreate ActionKind = "create"
+	ActionAlter  ActionKind = "alter"
+	ActionDrop   ActionKind = "drop"
+)
+
+// Action returns whether this change creates, alters, or drops an object.
+func (c Change) Action() ActionKind {
+	switch c.Type {
+	case DropExtension, DropSchema, DropEnum, DropCompositeType, DropRangeType,
+		DropDomain, DropSequence, DropTable, DropColumn, DropPrimaryKey,
+		DropForeignKey, DropUnique, DropCheck, DropExclusion,
+		DisableRLS, NoForceRLS, DropIndex, DropView, DropMaterializedVw,
+		DropFunction, DropProcedure, DropTrigger, DropPolicy, DropRole:
+		return ActionDrop
+	case AlterEnumAddValue, AlterSequence, RenameTable, RenameColumn,
+		AlterColumn, AlterRole, AlterDefaultPrivilege, SetComment:
+		return ActionAlter
+	default:
+		return ActionCreate
+	}
+}
+
+// IsDestructive reports whether the change drops a schema object or column.
+func (c Change) IsDestructive() bool {
+	return c.Action() == ActionDrop
+}
+
+// Summary holds counts of changes grouped by action kind.
+type Summary struct {
+	Create int
+	Alter  int
+	Drop   int
+}
+
+// Summarize counts the number of create, alter, and drop changes.
+func Summarize(changes []Change) Summary {
+	var s Summary
+	for _, c := range changes {
+		switch c.Action() {
+		case ActionCreate:
+			s.Create++
+		case ActionAlter:
+			s.Alter++
+		case ActionDrop:
+			s.Drop++
+		}
+	}
+	return s
+}
+
 func normSchema(s string) string {
 	if s == "" {
 		return "public"
