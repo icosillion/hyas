@@ -44,6 +44,19 @@ var generateCmd = &cobra.Command{
 				log.Fatalf("failed to create output directory: %v", err)
 			}
 
+			// Write non-table objects to schema.star if any exist
+			nonTables := *current
+			nonTables.Tables = nil
+			if nonTableCode := nonTables.ToStarlark(); nonTableCode != "" {
+				schemaFile := filepath.Join(targetDir, "schema.star")
+				if _, err := os.Stat(schemaFile); os.IsNotExist(err) {
+					if err := os.WriteFile(schemaFile, []byte(nonTableCode), 0644); err != nil {
+						log.Fatalf("failed to write file %s: %v", schemaFile, err)
+					}
+					fmt.Printf("Generated %s\n", schemaFile)
+				}
+			}
+
 			for _, t := range current.Tables {
 				filename := filepath.Join(targetDir, t.Name+".star")
 

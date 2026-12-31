@@ -61,8 +61,8 @@ var applyCmd = &cobra.Command{
 			fmt.Printf("- %s\n", c)
 		}
 
-		sql := diff.RenderSQL(changes)
-		if err := db.ExecSQL(ctx, sql); err != nil {
+		txStmts, nonTxStmts := diff.RenderStatements(changes)
+		if err := db.ExecStatements(ctx, txStmts, nonTxStmts); err != nil {
 			log.Fatalf("failed to apply changes: %v", err)
 		}
 

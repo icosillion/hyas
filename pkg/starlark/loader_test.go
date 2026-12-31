@@ -420,3 +420,123 @@ func TestTable_ToStarlark_WithSlash(t *testing.T) {
 		t.Errorf("Expected file myschema/users.star to exist, got error: %v", err)
 	}
 }
+
+func TestLoader_AllNewPostgresFeatures(t *testing.T) {
+	const source = `
+extension(name = "pgcrypto")
+schema(name = "analytics")
+enum(name = "status", schema = schema.analytics, values = ["pending", "active"])
+composite_type(
+    name = "address",
+    schema = schema.public,
+    attributes = [
+        composite_attribute(name = "street", type = text),
+        composite_attribute(name = "zip", type = char(10)),
+    ],
+)
+range_type(name = "float8range", subtype = double_precision)
+domain(
+    name = "pos_int",
+    type = integer,
+    nullable = False,
+    check_constraints = [check(name = "pos", expression = "VALUE > 0")],
+)
+sequence(name = "invoice_seq", increment = 1, start = 100, cache = 10)
+
+table(
+    name = "events",
+    schema = schema.analytics,
+    unlogged = True,
+    enable_rls = True,
+    force_rls = True,
+    partition_by = partition_by(strategy = "RANGE", columns = ["created_at"]),
+    columns = [
+        column(name = "id", nullable = False, type = bigint, identity = "ALWAYS"),
+        column(name = "created_at", nullable = False, type = timestamptz),
+        column(name = "payload", nullable = True, type = jsonb),
+        column(name = "tags", nullable = True, type = array(text)),
+        column(name = "amount", nullable = False, type = numeric(10, 2), default = sql("0")),
+        column(name = "amount_cents", nullable = False, type = bigint, generated = "amount * 100"),
+    ],
+    primary_key = primary_key(columns = [column.id, column.created_at]),
+    unique_constraints = [unique(name = "uq_events_id", columns = ["id"], nulls_not_distinct = True)],
+    check_constraints = [check(name = "chk_amount", expression = "amount >= 0")],
+    indices = [
+        index(name = "idx_events_payload", columns = ["payload"], method = "gin", concurrently = True),
+        index(name = "idx_events_active", columns = ["created_at"], include = ["id"], where = "payload IS NOT NULL"),
+    ],
+)
+
+view(name = "recent_events", schema = schema.analytics, query = "SELECT * FROM analytics.events")
+materialized_view(name = "event_counts", schema = schema.analytics, query = "SELECT count(*) FROM analytics.events")
+function(
+    name = "touch_updated_at",
+    returns = "trigger",
+    language = "plpgsql",
+    body = "BEGIN NEW.updated_at = now(); RETURN NEW; END;",
+)
+procedure(
+    name = "cleanup_events",
+    args = [arg(name = "days", type = integer)],
+    language = "sql",
+    body = "DELETE FROM analytics.events;",
+)
+trigger(
+    name = "trg_touch",
+    schema = schema.analytics,
+    table = "events",
+    timing = "BEFORE",
+    events = ["UPDATE"],
+    function = "touch_updated_at",
+)
+policy(
+    name = "events_read",
+    schema = schema.analytics,
+    table = "events",
+    command = "SELECT",
+    roles = ["app_user"],
+    using = "true",
+)
+role(name = "app_user", login = True)
+grant(privileges = ["SELECT"], object_type = "TABLE", object_name = "events", schema = schema.analytics, to = "app_user")
+default_privilege(in_schema = schema.analytics, privileges = ["SELECT"], on_object_type = "TABLES", to = "app_user")
+comment(object_type = "TABLE", target = "analytics.events", text = "Analytics events")
+`
+	loader := NewLoader()
+	thread := &starlark.Thread{Name: "test-all"}
+	if _, err := starlark.ExecFile(thread, "all.star", source, loader.predeclaredGlobals()); err != nil {
+		t.Fatalf("ExecFile failed: %v", err)
+	}
+
+	cfg := loader.config
+	if len(cfg.Extensions) != 1 || cfg.Extensions[0].Name != "pgcrypto" {
+		t.Errorf("unexpected extensions: %+v", cfg.Extensions)
+	}
+	if len(cfg.Schemas) != 1 || cfg.Schemas[0].Name != "analytics" {
+		t.Errorf("unexpected schemas: %+v", cfg.Schemas)
+	}
+	if len(cfg.Enums) != 1 || len(cfg.Enums[0].Values) != 2 {
+		t.Errorf("unexpected enums: %+v", cfg.Enums)
+	}
+	if len(cfg.CompositeTypes) != 1 || len(cfg.CompositeTypes[0].Attributes) != 2 {
+		t.Errorf("unexpected composite types: %+v", cfg.CompositeTypes)
+	}
+	if len(cfg.RangeTypes) != 1 || cfg.RangeTypes[0].Subtype != "double precision" {
+		t.Errorf("unexpected range types: %+v", cfg.RangeTypes)
+	}
+	if len(cfg.Domains) != 1 || len(cfg.Domains[0].CheckConstraints) != 1 {
+		t.Errorf("unexpected domains: %+v", cfg.Domains)
+	}
+	if len(cfg.Sequences) != 1 || *cfg.Sequences[0].Start != 100 {
+		t.Errorf("unexpected sequences: %+v", cfg.Sequences)
+	}
+	if len(cfg.Tables) != 1 || cfg.Tables[0].Schema != "analytics" || !cfg.Tables[0].Unlogged || !cfg.Tables[0].EnableRLS {
+		t.Errorf("unexpected tables: %+v", cfg.Tables)
+	}
+	if len(cfg.Views) != 1 || len(cfg.MaterializedViews) != 1 || len(cfg.Functions) != 1 || len(cfg.Procedures) != 1 {
+		t.Errorf("unexpected views/routines counts")
+	}
+	if len(cfg.Triggers) != 1 || len(cfg.Policies) != 1 || len(cfg.Roles) != 1 || len(cfg.Grants) != 1 || len(cfg.DefaultPrivileges) != 1 || len(cfg.Comments) != 1 {
+		t.Errorf("unexpected triggers/policies/roles/grants/comments counts")
+	}
+}
