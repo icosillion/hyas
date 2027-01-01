@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"reflect"
 	"testing"
 
@@ -136,5 +137,21 @@ func TestDecodeParallel(t *testing.T) {
 		if got := decodeParallel(tt.code); got != tt.want {
 			t.Errorf("decodeParallel(%q) = %q, want %q", tt.code, got, tt.want)
 		}
+	}
+}
+
+func TestNewDatabaseEmptyAndInvalidDSN(t *testing.T) {
+	ctx := context.Background()
+
+	db, err := NewDatabase(ctx, "")
+	if err != nil {
+		t.Fatalf("NewDatabase(ctx, \"\") unexpected error: %v", err)
+	}
+	if db.pool != nil {
+		t.Fatal("expected nil pool for empty DSN")
+	}
+
+	if _, err := NewDatabase(ctx, "://invalid-dsn"); err == nil {
+		t.Fatal("expected error for invalid DSN")
 	}
 }

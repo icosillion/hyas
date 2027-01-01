@@ -37,8 +37,8 @@ const steps = [
   {
     num: '02',
     cmd: 'hyas plan',
-    title: 'Introspect & diff',
-    desc: 'Hyas inspects your live PostgreSQL instance via HYAS_DSN and computes the exact DDL statements needed to match your code.',
+    title: 'Inspect & diff',
+    desc: 'Hyas inspects your live PostgreSQL instance via --dsn or HYAS_DSN and computes the exact DDL statements needed to match your code.',
     snippet: 'hyas plan -m migrations/'
   },
   {

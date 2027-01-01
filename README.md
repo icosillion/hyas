@@ -48,10 +48,12 @@ You can install Hyas in your GitHub Actions workflows using the official action:
 
 ## Configuration
 
-Hyas requires a PostgreSQL connection string provided via the `HYAS_DSN` environment variable:
+Hyas requires a PostgreSQL connection string provided via the `--dsn` flag or the `HYAS_DSN` environment variable (`--dsn` takes precedence if both are set):
 
 ```bash
 export HYAS_DSN="postgres://user:password@localhost:5432/dbname?sslmode=disable"
+# or
+hyas plan --dsn "postgres://user:password@localhost:5432/dbname?sslmode=disable"
 ```
 
 ## Usage

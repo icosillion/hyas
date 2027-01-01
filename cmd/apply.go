@@ -33,7 +33,7 @@ var applyCmd = &cobra.Command{
 		}
 
 		// 2. Connect to database and get current state
-		db, current, err := fetchCurrentSchema(ctx, p)
+		db, current, err := fetchCurrentSchema(ctx, p, resolveDSN())
 		if err != nil {
 			return err
 		}

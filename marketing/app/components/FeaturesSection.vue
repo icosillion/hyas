@@ -24,8 +24,8 @@
 const features = [
   {
     glyph: '◎',
-    tag: 'INTROSPECTION',
-    title: 'Live Database Introspection',
+    tag: 'INSPECTION',
+    title: 'Live Database Inspection',
     desc: 'Automatically read your existing PostgreSQL catalog—tables, columns, defaults, indexes, and foreign keys—and export clean Starlark with hyas generate.'
   },
   {

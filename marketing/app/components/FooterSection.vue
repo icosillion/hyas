@@ -3,13 +3,21 @@
     <div class="container footer-inner">
       <div class="footer-left">
         <span class="footer-logo">HYAS</span>
-        <span class="footer-tagline">Postgres schemas as code—introspect, diff, apply.</span>
+        <a
+          href="https://bundlelab.co"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="footer-by"
+        >
+          by BundleLab
+        </a>
+        <span class="footer-tagline">Database schemas as code — inspect, diff, apply.</span>
       </div>
 
       <div class="footer-links">
         <a href="https://github.com/icosillion/hyas" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/icosillion/hyas/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://bazel.build/rules/starlark" target="_blank" rel="noopener noreferrer">Starlark</a>
+        <a href="https://github.com/bazelbuild/starlark" target="_blank" rel="noopener noreferrer">Starlark</a>
       </div>
     </div>
   </footer>
@@ -51,6 +59,21 @@
   font-family: var(--font-mono);
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+.footer-by {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--hyas-navy);
+  text-decoration: none;
+  border-bottom: 2px solid var(--hyas-sky);
+  padding: 0.05rem 0.25rem;
+  transition: background-color 0.12s ease;
+}
+
+.footer-by:hover {
+  background: var(--hyas-sky);
 }
 
 .footer-links {

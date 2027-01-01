@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -49,10 +50,17 @@ func loadDesiredState(p *ui.Printer, dir string) (*starlark.Config, int, error) 
 	return desired, len(matches), nil
 }
 
-func fetchCurrentSchema(ctx context.Context, p *ui.Printer) (*database.Database, *starlark.Config, error) {
+func resolveDSN() string {
+	if DSN != "" {
+		return DSN
+	}
+	return os.Getenv("HYAS_DSN")
+}
+
+func fetchCurrentSchema(ctx context.Context, p *ui.Printer, dsn string) (*database.Database, *starlark.Config, error) {
 	spin := ui.NewSpinner(p)
 	spin.Start("Connecting to database...")
-	db, err := database.NewDatabase(ctx)
+	db, err := database.NewDatabase(ctx, dsn)
 	if err != nil {
 		spin.Stop()
 		return nil, nil, fmt.Errorf("failed to connect to database: %w", err)

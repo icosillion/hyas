@@ -7,7 +7,7 @@
           Ship your first declarative migration in 60 seconds.
         </h2>
         <p class="qs-copy">
-          Install the binary locally, point <code>HYAS_DSN</code> at PostgreSQL, or drop the official
+          Install the binary locally, pass <code>--dsn</code> (or set <code>HYAS_DSN</code>), or drop the official
           <code>icosillion/hyas@v1</code> action into GitHub Actions.
         </p>
 
@@ -75,7 +75,7 @@ const tabs = [
   {
     id: 'cli',
     label: 'CLI Quickstart',
-    code: `# 1. Point Hyas at your PostgreSQL database
+    code: `# 1. Point Hyas at your PostgreSQL database (or pass --dsn to any command)
 export HYAS_DSN="postgres://user:password@localhost:5432/dbname?sslmode=disable"
 
 # 2. (Optional) Generate .star files from an existing DB

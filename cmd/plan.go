@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/icosillion/hyas/pkg/diff"
 	"github.com/icosillion/hyas/pkg/ui"
@@ -30,12 +29,13 @@ var planCmd = &cobra.Command{
 		}
 
 		// 2. Connect to database and get current state
-		if os.Getenv("HYAS_DSN") == "" && p.Interactive {
-			p.Warning("HYAS_DSN is not set. Comparing against an empty database state.")
+		dsn := resolveDSN()
+		if dsn == "" && p.Interactive {
+			p.Warning("Neither --dsn nor HYAS_DSN is set. Comparing against an empty database state.")
 			fmt.Fprintln(p.Out)
 		}
 
-		db, current, err := fetchCurrentSchema(ctx, p)
+		db, current, err := fetchCurrentSchema(ctx, p, dsn)
 		if err != nil {
 			return err
 		}

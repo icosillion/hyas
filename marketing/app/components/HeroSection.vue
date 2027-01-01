@@ -15,12 +15,12 @@
         </h1>
 
         <p class="hero-tagline">
-          Postgres schemas as code—introspect, diff, apply.
+          Database schemas as code — inspect, diff, apply.
         </p>
 
         <p class="hero-sub">
           Define your tables, columns, indexes, and foreign keys declaratively in
-          <strong>Starlark</strong>. Hyas introspects your live database and generates the exact SQL to converge state.
+          <strong>Starlark</strong>. Hyas inspects your live database and generates the SQL to match.
         </p>
 
         <div class="hero-ctas">

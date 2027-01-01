@@ -11,6 +11,7 @@ var Version = "dev"
 var (
 	MigrationsDir string
 	NoColor       bool
+	DSN           string
 
 	rootCmd = &cobra.Command{
 		Use:           "hyas",
@@ -38,4 +39,5 @@ func Printer() *ui.Printer {
 func init() {
 	rootCmd.PersistentFlags().StringVarP(&MigrationsDir, "migrations-dir", "m", ".", "Directory containing Starlark migration files")
 	rootCmd.PersistentFlags().BoolVar(&NoColor, "no-color", false, "Disable colored output")
+	rootCmd.PersistentFlags().StringVar(&DSN, "dsn", "", "PostgreSQL connection string (overrides HYAS_DSN)")
 }

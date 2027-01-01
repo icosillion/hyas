@@ -1,16 +1,26 @@
 <template>
   <header class="nav-wrap">
     <div class="container nav-inner">
-      <a href="#" class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <span class="px" />
-          <span class="px px-light" />
-          <span class="px px-light" />
-          <span class="px" />
-        </span>
-        <span class="brand-text">HYAS</span>
-        <span class="brand-tag">v1</span>
-      </a>
+      <div class="brand-group">
+        <a href="#" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="px" />
+            <span class="px px-light" />
+            <span class="px px-light" />
+            <span class="px" />
+          </span>
+          <span class="brand-text">HYAS</span>
+          <span class="brand-tag">v1</span>
+        </a>
+        <a
+          href="https://bundlelab.co"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="brand-by"
+        >
+          by BundleLab
+        </a>
+      </div>
 
       <nav class="nav-links" aria-label="Primary">
         <a href="#preview">Live Diff</a>
@@ -50,12 +60,33 @@
   height: 70px;
 }
 
+.brand-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
   text-decoration: none;
   color: var(--hyas-navy);
+}
+
+.brand-by {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--hyas-navy);
+  text-decoration: none;
+  padding: 0.12rem 0.32rem;
+  border-bottom: 2px solid var(--hyas-sky);
+  transition: background-color 0.12s ease;
+}
+
+.brand-by:hover {
+  background: var(--hyas-sky);
 }
 
 .brand-mark {
@@ -118,6 +149,12 @@
 
 @media (max-width: 768px) {
   .nav-links {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-by {
     display: none;
   }
 }

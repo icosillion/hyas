@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/icosillion/hyas/pkg/starlark"
@@ -15,15 +14,14 @@ type Database struct {
 	serverVersion int
 }
 
-func NewDatabase(ctx context.Context) (*Database, error) {
-	dsn := os.Getenv("HYAS_DSN")
+func NewDatabase(ctx context.Context, dsn string) (*Database, error) {
 	if dsn == "" {
 		return &Database{pool: nil}, nil
 	}
 
 	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse HYAS_DSN: %w", err)
+		return nil, fmt.Errorf("failed to parse DSN: %w", err)
 	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
@@ -43,7 +41,7 @@ func (d *Database) Close() {
 // ExecSQL executes raw SQL directly (kept for backwards compatibility).
 func (d *Database) ExecSQL(ctx context.Context, sql string) error {
 	if d.pool == nil {
-		return fmt.Errorf("cannot execute SQL without database connection (HYAS_DSN is not set)")
+		return fmt.Errorf("cannot execute SQL without database connection (neither --dsn nor HYAS_DSN is set)")
 	}
 	_, err := d.pool.Exec(ctx, sql)
 	return err
@@ -54,7 +52,7 @@ func (d *Database) ExecSQL(ctx context.Context, sql string) error {
 // sequentially outside the transaction.
 func (d *Database) ExecStatements(ctx context.Context, transactional []string, nonTransactional []string) error {
 	if d.pool == nil {
-		return fmt.Errorf("cannot execute SQL without database connection (HYAS_DSN is not set)")
+		return fmt.Errorf("cannot execute SQL without database connection (neither --dsn nor HYAS_DSN is set)")
 	}
 
 	if len(transactional) > 0 {

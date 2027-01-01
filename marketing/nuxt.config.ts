@@ -5,9 +5,9 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   app: {
     head: {
-      title: 'Hyas — Postgres schemas as code',
+      title: 'Hyas — Database schemas as code',
       meta: [
-        { name: 'description', content: 'Postgres schemas as code—introspect, diff, apply. Declarative PostgreSQL migrations configured with Starlark.' },
+        { name: 'description', content: 'Database schemas as code — inspect, diff, apply. Declarative PostgreSQL migrations configured with Starlark.' },
         { name: 'theme-color', content: '#73C3E2' }
       ],
       link: [

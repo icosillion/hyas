@@ -17,13 +17,13 @@ var (
 var generateCmd = &cobra.Command{
 	Use:   "generate",
 	Short: "Generate starlark configuration from an existing database",
-	Long:  `Connect to a database defined in HYAS_DSN and generate a Starlark configuration file representing its current schema.`,
+	Long:  `Connect to a database defined by --dsn or HYAS_DSN and generate a Starlark configuration file representing its current schema.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 		p := Printer()
 
 		// 1. Connect to database and get current state
-		db, current, err := fetchCurrentSchema(ctx, p)
+		db, current, err := fetchCurrentSchema(ctx, p, resolveDSN())
 		if err != nil {
 			return err
 		}
