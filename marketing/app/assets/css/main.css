@@ -12,7 +12,7 @@
   --shadow-pop-lg: 10px 10px 0 var(--hyas-navy);
   --shadow-pop-sky: 6px 6px 0 var(--hyas-sky);
 
-  --font-display: 'Syne', 'Space Grotesk', sans-serif;
+  --font-display: 'PT Serif', Georgia, serif;
   --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }

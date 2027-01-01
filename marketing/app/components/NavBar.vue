@@ -2,7 +2,7 @@
   <header class="nav-wrap">
     <div class="container nav-inner">
       <div class="brand-group">
-        <a href="#" class="brand">
+        <NuxtLink to="/" class="brand">
           <span class="brand-mark" aria-hidden="true">
             <span class="px" />
             <span class="px px-light" />
@@ -11,7 +11,7 @@
           </span>
           <span class="brand-text">HYAS</span>
           <span class="brand-tag">v1</span>
-        </a>
+        </NuxtLink>
         <a
           href="https://bundlelab.co"
           target="_blank"
@@ -23,10 +23,11 @@
       </div>
 
       <nav class="nav-links" aria-label="Primary">
-        <a href="#preview">Live Diff</a>
-        <a href="#workflow">Workflow</a>
-        <a href="#features">Features</a>
-        <a href="#quickstart">Quickstart</a>
+        <NuxtLink to="/#preview">Live Diff</NuxtLink>
+        <NuxtLink to="/#workflow">Workflow</NuxtLink>
+        <NuxtLink to="/#features">Features</NuxtLink>
+        <NuxtLink to="/#quickstart">Quickstart</NuxtLink>
+        <NuxtLink to="/docs">Docs</NuxtLink>
       </nav>
 
       <div class="nav-actions">

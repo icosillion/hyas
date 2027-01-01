@@ -15,6 +15,8 @@
       </div>
 
       <div class="footer-links">
+        <NuxtLink to="/docs">Docs</NuxtLink>
+        <NuxtLink to="/docs/github-actions">GitHub Actions</NuxtLink>
         <a href="https://github.com/icosillion/hyas" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/icosillion/hyas/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/bazelbuild/starlark" target="_blank" rel="noopener noreferrer">Starlark</a>

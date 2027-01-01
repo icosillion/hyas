@@ -5,10 +5,6 @@ inputs:
     description: 'The version of Hyas to install (e.g., v1.0.0 or latest)'
     required: false
     default: 'latest'
-  token:
-    description: 'The GitHub token to use for API requests (useful for private repositories)'
-    required: false
-    default: ${{ github.token }}
 runs:
   using: 'composite'
   steps:
@@ -16,61 +12,35 @@ runs:
       id: os-arch
       shell: bash
       run: |
-        OS=$(echo ${{ runner.os }} | tr '[:upper:]' '[:lower:]')
-        ARCH=$(echo ${{ runner.arch }} | tr '[:upper:]' '[:lower:]')
+        OS=$(echo "${{ runner.os }}" | tr '[:upper:]' '[:lower:]')
+        ARCH=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]')
         # Translate architectures if needed (GitHub Actions 'X64' -> 'amd64')
         if [ "$ARCH" = "x64" ]; then ARCH="amd64"; fi
         if [ "$ARCH" = "arm64" ]; then ARCH="arm64"; fi
-        echo "os=$OS" >> $GITHUB_OUTPUT
-        echo "arch=$ARCH" >> $GITHUB_OUTPUT
-
-    - name: Get Latest Version
-      id: get-version
-      shell: bash
-      run: |
-        if [ "${{ inputs.version }}" = "latest" ]; then
-          RESPONSE=$(curl -s -H "Authorization: Bearer ${{ inputs.token }}" https://api.github.com/repos/icosillion/hyas/releases/latest)
-          VERSION=$(echo "$RESPONSE" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
-          
-          if [ -z "$VERSION" ]; then
-            echo "Error: Could not determine latest version. GitHub API response:"
-            echo "$RESPONSE"
-            exit 1
-          fi
-        else
-          VERSION=${{ inputs.version }}
-        fi
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "os=$OS" >> "$GITHUB_OUTPUT"
+        echo "arch=$ARCH" >> "$GITHUB_OUTPUT"
 
     - name: Download and Install
       shell: bash
       run: |
-        OS=${{ steps.os-arch.outputs.os }}
-        ARCH=${{ steps.os-arch.outputs.arch }}
-        VERSION=${{ steps.get-version.outputs.version }}
-        
+        OS="${{ steps.os-arch.outputs.os }}"
+        ARCH="${{ steps.os-arch.outputs.arch }}"
+        VERSION="${{ inputs.version }}"
         BINARY="hyas-$OS-$ARCH"
-        
-        # In private repositories, assets cannot be downloaded via the browser URL with a token directly.
-        # We need to find the asset_id and then download it through the API with an octet-stream header.
-        RESPONSE=$(curl -s -H "Authorization: Bearer ${{ inputs.token }}" https://api.github.com/repos/icosillion/hyas/releases/tags/$VERSION)
-        ASSET_ID=$(echo "$RESPONSE" | grep -C 5 "\"name\": \"$BINARY\"" | grep '"id":' | head -n 1 | sed -E 's/.*:[[:space:]]*([0-9]+).*/\1/')
-        
-        if [ -z "$ASSET_ID" ]; then
-          echo "Error: Could not find asset $BINARY for version $VERSION. GitHub API response:"
-          echo "$RESPONSE"
-          exit 1
+
+        if [ "$VERSION" = "latest" ]; then
+          URL="https://github.com/icosillion/hyas/releases/latest/download/$BINARY"
+        else
+          URL="https://github.com/icosillion/hyas/releases/download/$VERSION/$BINARY"
         fi
-        
-        URL="https://api.github.com/repos/icosillion/hyas/releases/assets/$ASSET_ID"
-        
-        echo "Downloading $BINARY ($ASSET_ID) from $URL..."
-        curl -fL -H "Authorization: Bearer ${{ inputs.token }}" -H "Accept: application/octet-stream" -o hyas "$URL"
+
+        echo "Downloading $BINARY ($VERSION) from $URL..."
+        curl -fSL -o hyas "$URL"
         chmod +x hyas
-        
+
         INSTALL_DIR="$HOME/.hyas/bin"
         mkdir -p "$INSTALL_DIR"
         mv hyas "$INSTALL_DIR/"
-        
-        echo "$INSTALL_DIR" >> $GITHUB_PATH
-        echo "Successfully installed hyas $VERSION to $INSTALL_DIR"
+
+        echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+        echo "Successfully installed hyas ($VERSION) to $INSTALL_DIR"

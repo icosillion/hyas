@@ -1,16 +1,21 @@
 # Hyas
 
-Hyas is a modern database migration tool for PostgreSQL that uses [Starlark](https://bazel.build/rules/starlark) (a Python dialect) for configuration. It allows you to define your desired database schema in code and automatically generates and applies the necessary SQL to sync your database state.
+Hyas is a declarative database migration tool for PostgreSQL that uses [Starlark](https://bazel.build/rules/starlark) (a Python-like configuration language) to define your desired schema as code. It introspects your live PostgreSQL catalog, computes minimal ordered diffs, and generates or applies the SQL needed to converge your database state.
 
 ## Features
 
-- **Declarative Schema**: Define your tables, columns, indexes, and foreign keys in Starlark.
-- **Introspection**: Automatically detect the current state of your PostgreSQL database.
-- **Smart Diffing**: Generates precise SQL migration scripts to reach the desired state.
-- **Cross-Platform**: Binaries available for Linux and macOS (amd64 and arm64).
-- **Automation-Friendly**: Designed to be used in CI/CD pipelines.
+- **Declarative Starlark Schema**: Define tables, columns, constraints, indexes, partitions, views, functions, triggers, RLS policies, roles, and grants in deterministic `.star` files.
+- **Live Catalog Inspection**: Reads your existing PostgreSQL database directly — no shadow database or local migration history table required.
+- **Smart SQL Diffing**: Compares `.star` definitions against live Postgres state and emits ordered DDL, splitting transactional and non-transactional statements automatically.
+- **Destructive Change Guardrails**: `hyas apply` labels `+` creates, `~` alters, and `-` drops, warns when destructive changes are present (requiring `yes` to confirm), and refuses non-TTY runs without `--yes` or `--auto-approve`.
+- **Single Static Binary**: Written in Go with pre-compiled binaries for Linux and macOS (`amd64` and `arm64`).
+- **CI/CD Native**: Built for automation with `--detailed-exitcode`, `--no-color`, `--auto-approve`, and the official `icosillion/hyas@v1` GitHub Action.
 
 ## Installation
+
+### From GitHub Releases
+
+Download the pre-compiled binary for your OS and architecture (`linux`/`darwin`, `amd64`/`arm64`) from the [Releases](https://github.com/icosillion/hyas/releases) page.
 
 ### From Source
 
@@ -20,49 +25,39 @@ Ensure you have Go 1.27.5+ installed:
 git clone https://github.com/icosillion/hyas
 cd hyas
 make build
-# Binary will be in bin/hyas
+# Binary will be at bin/hyas
 ```
-
-### From GitHub Releases
-
-Download the pre-compiled binary for your platform from the [Releases](https://github.com/icosillion/hyas/releases) page.
 
 ### GitHub Action
 
-You can install Hyas in your GitHub Actions workflows using the official action:
+Install Hyas in GitHub Actions workflows using `icosillion/hyas@v1`:
 
 ```yaml
 - name: Install Hyas
   uses: icosillion/hyas@v1
   with:
-    version: 'latest' # Optional: Specify a version, defaults to latest
-    token: ${{ secrets.GITHUB_TOKEN }} # Optional: Use for private repositories
+    version: 'latest' # Optional: release tag to install (defaults to 'latest')
 ```
 
-> [!IMPORTANT]
-> When using this action in a private repository to access another private repository (e.g., calling this action from another repo in your organization), you must ensure the "hyas" repository allows access from other repositories in the organization.
-> 
-> Go to **Settings > Actions > General** and under **Access**, select **"Allow access to repositories in the [Organization] organization"**.
-> 
-> If the repositories are in different organizations, you must provide a Personal Access Token (PAT) with `contents: read` scope to the `token` input.
+## Quickstart
 
-## Configuration
+### 1. Configure your PostgreSQL DSN
 
-Hyas requires a PostgreSQL connection string provided via the `--dsn` flag or the `HYAS_DSN` environment variable (`--dsn` takes precedence if both are set):
+Set `HYAS_DSN` in your environment or pass `--dsn` to any command (`--dsn` takes precedence if both are set):
 
 ```bash
 export HYAS_DSN="postgres://user:password@localhost:5432/dbname?sslmode=disable"
-# or
-hyas plan --dsn "postgres://user:password@localhost:5432/dbname?sslmode=disable"
 ```
 
-## Usage
+### 2. Define or generate your schema
 
-### 1. Define Migrations
+Bootstrap `.star` files from an existing database:
 
-Create `.star` files in the current directory (or use `-m` to specify a custom directory).
+```bash
+hyas generate --dir migrations/
+```
 
-**Example: `users.star`**
+Or create a `.star` file (for example, `migrations/users.star`):
 
 ```python
 table(
@@ -100,51 +95,149 @@ table(
 )
 ```
 
-### 2. Plan Changes
-
-See what changes Hyas would apply to your database:
+### 3. Plan & apply changes
 
 ```bash
-hyas plan
+# Preview the diff and generated SQL without modifying the database
+hyas plan -m migrations/
+
+# Apply changes (prompts for confirmation; destructive drops require typing 'yes')
+hyas apply -m migrations/
 ```
 
-### 3. Apply Changes
+## CLI Reference
 
-Execute the generated SQL to sync the database:
+### Global Flags & Environment
+
+| Flag / Env | Default | Description |
+| --- | --- | --- |
+| `-m, --migrations-dir` | `.` | Directory containing `*.star` migration files. |
+| `--dsn` | `""` | PostgreSQL connection string (overrides `HYAS_DSN`). |
+| `HYAS_DSN` | `""` | Environment variable fallback for the PostgreSQL connection string. |
+| `--no-color` | `false` | Disable ANSI colors and terminal styling (ideal for CI logs). |
+
+### Commands
+
+#### `hyas plan`
+
+Loads `*.star` files from `--migrations-dir`, introspects the target database, and prints detected changes (`+` create, `~` alter, `-` drop), a summary, and the generated SQL. If neither `--dsn` nor `HYAS_DSN` is set in interactive mode, Hyas warns and compares against an empty database state.
+
+- `--detailed-exitcode`: Return exit code `2` when changes are detected (`0` = no changes, `1` = error, `2` = changes).
 
 ```bash
-hyas apply
+hyas plan -m migrations/ --detailed-exitcode --no-color
 ```
 
-### 4. Generate Configuration
+#### `hyas apply`
 
-Generate Starlark configuration from an existing database:
+Computes the diff, prints the change list and summary, and executes the migration statements. Prompts `[y/N]` for non-destructive plans or requires typing `yes` when destructive (`DROP`) changes are present. Refuses to run in non-interactive (no-TTY) environments unless `--yes` or `--auto-approve` is passed.
+
+- `-y, --yes`: Skip the interactive confirmation prompt.
+- `--auto-approve`: Alias for `--yes` for non-interactive CI/CD runs.
 
 ```bash
-# Print to stdout
-hyas generate
-
-# Write to individual files in a directory
-hyas generate --dir migrations/
+hyas apply -m migrations/ --auto-approve
 ```
 
-## Starlark API
+#### `hyas generate`
 
-### Global Types and Constants
+Connects to the database and exports its current schema as Starlark. Prints to `stdout` by default, or writes per-table `<table_name>.star` files plus `schema.star` for non-table objects when `--dir` is provided (skipping existing files unless `--force` is set).
 
-- **Types**: `uuid`, `timestamp`, `text`, `varchar(n)`
-- **Actions**: `CASCADE`, `NO_ACTION`, `SET_NULL`, `RESTRICT`, `SET_DEFAULT`
-- **Schemas**: `schema.public`
+- `-d, --dir`: Directory to write generated `.star` files into.
+- `-f, --force` / `--overwrite`: Overwrite existing `.star` files instead of skipping them.
 
-### Functions
+```bash
+hyas generate --dir migrations/ --force
+```
 
-- `table(name, schema, columns, primary_key, foreign_keys, indices)`: Defines a table.
-- `column(name, nullable, type, default)`: Defines a column.
-- `primary_key(columns)`: Defines a primary key.
-- `foreign_key(name, columns, ref_columns, on_update, on_delete)`: Defines a foreign key.
-- `index(name, columns, unique)`: Defines an index.
-- `sql(expression)`: Wraps a raw SQL expression for default values.
+#### `hyas version`
 
-### Dynamic Attribute Access
+Prints the Hyas binary version.
 
-You can refer to columns using `column.name` (e.g., `column.id`) and tables using `table.name` (e.g., `table.users.column.id`) for better readability and validation in `primary_key` and `foreign_key` definitions.
+## GitHub Actions CI/CD
+
+### Action Inputs
+
+| Input | Required | Default | Description |
+| --- | --- | --- | --- |
+| `version` | No | `latest` | Release tag to install (e.g., `latest` or `v1.0.0`). |
+
+### Pull Request Plan Workflow
+
+Store your PostgreSQL connection string in **Settings > Secrets and variables > Actions** as `DATABASE_URL` and preview diffs on pull requests:
+
+```yaml
+# .github/workflows/hyas-plan.yml
+name: Hyas Plan
+
+on:
+  pull_request:
+    paths:
+      - 'migrations/**'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Hyas
+        uses: icosillion/hyas@v1
+        with:
+          version: 'latest'
+
+      - name: Preview schema diff
+        env:
+          HYAS_DSN: ${{ secrets.DATABASE_URL }}
+        run: |
+          hyas plan -m migrations/ --no-color
+```
+
+### Auto-Apply on Merge Workflow
+
+Use `concurrency` to prevent concurrent DDL runs and `--auto-approve` for non-interactive runners:
+
+```yaml
+# .github/workflows/hyas-apply.yml
+name: Hyas Apply
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'migrations/**'
+
+concurrency:
+  group: hyas-production-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Hyas
+        uses: icosillion/hyas@v1
+        with:
+          version: 'latest'
+
+      - name: Apply schema changes
+        env:
+          HYAS_DSN: ${{ secrets.DATABASE_URL }}
+        run: |
+          hyas apply -m migrations/ --auto-approve --no-color
+```
+
+## Starlark Schema API
+
+- **Tables & Constraints**: `table()`, `column()`, `primary_key()`, `foreign_key()`, `unique()`, `check()`, `exclude()`, `index()`, `partition_by()`, `partition_of()`
+- **Types, Schemas & Extensions**: `schema.public`, `schema()`, `extension()`, `enum()`, `composite_type()`, `composite_attribute()`, `range_type()`, `domain()`, `sequence()`
+- **Views, Logic & Security**: `view()`, `materialized_view()`, `function()`, `procedure()`, `arg()`, `trigger()`, `policy()`, `role()`, `grant()`, `default_privilege()`, `comment()`
+- **Column Types & Helpers**: `uuid`, `timestamp`, `text`, `varchar(n)`, `char(n)`, `numeric(p, s)`, `decimal(p, s)`, `bit(n)`, `varbit(n)`, `array()`, `sql()`
+- **Referential Actions**: `CASCADE`, `NO_ACTION`, `SET_NULL`, `RESTRICT`, `SET_DEFAULT`
+- **Dynamic Attribute Access**: Reference columns via `column.id` and cross-table columns via `table.users.column.id` in `primary_key` and `foreign_key` definitions.

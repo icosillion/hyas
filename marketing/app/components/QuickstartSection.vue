@@ -24,6 +24,15 @@
             <code>CASCADE</code>
           </div>
         </div>
+
+        <div class="qs-doc-actions">
+          <NuxtLink to="/docs" class="pop-btn pop-btn-primary">
+            Read CLI Docs →
+          </NuxtLink>
+          <NuxtLink to="/docs/github-actions" class="pop-btn pop-btn-white">
+            GitHub Actions Guide →
+          </NuxtLink>
+        </div>
       </div>
 
       <div class="qs-terminal pop-card">
@@ -63,7 +72,6 @@ const tabs = [
   uses: icosillion/hyas@v1
   with:
     version: 'latest'
-    token: \${{ secrets.GITHUB_TOKEN }}
 
 - name: Plan & Apply Schema
   env:
@@ -178,6 +186,13 @@ async function copyCode() {
   background: var(--hyas-ice);
   border: 1.5px solid var(--hyas-navy);
   padding: 0.2rem 0.48rem;
+}
+
+.qs-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
 }
 
 .qs-terminal {
